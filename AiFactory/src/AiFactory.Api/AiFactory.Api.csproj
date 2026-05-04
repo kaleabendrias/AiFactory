@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" Version="12.1.1" />
+    <PackageReference Include="MediatR" Version="14.1.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.14" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AiFactory.Core\AiFactory.Core.csproj" />
+    <ProjectReference Include="..\AiFactory.Infra.Kafka\AiFactory.Infra.Kafka.csproj" />
+    <ProjectReference Include="..\AiFactory.Infra.Data\AiFactory.Infra.Data.csproj" />
+    <ProjectReference Include="..\AiFactory.Infra.Identity\AiFactory.Infra.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Projects\AiFactory.Modules.Projects.csproj" />
+    <ProjectReference Include="..\Modules\Engine\AiFactory.Modules.Engine.csproj" />
+    <ProjectReference Include="..\Modules\Quality\AiFactory.Modules.Quality.csproj" />
+    <ProjectReference Include="..\Modules\Identity\AiFactory.Modules.Identity.csproj" />
+  </ItemGroup>
+
+</Project>
