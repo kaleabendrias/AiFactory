@@ -1,7 +1,9 @@
 using AiFactory.Infra.Data.Persistence;
 using AiFactory.Infra.Identity;
 using AiFactory.Modules.Engine.Persistence;
+using AiFactory.Modules.Identity;
 using AiFactory.Modules.Identity.Persistence;
+using AiFactory.Modules.Projects;
 using AiFactory.Modules.Projects.Persistence;
 using AiFactory.Modules.Quality.Persistence;
 using System.Security.Claims;
@@ -12,7 +14,6 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -34,6 +35,8 @@ builder.Services.AddDbContext<IdentityDbContext>(options =>
     options.UseNpgsql(connectionString));
 
 builder.Services.AddIdentityInfrastructure();
+builder.Services.AddIdentityModule();
+builder.Services.AddProjectsModule();
 
 var authority = builder.Configuration["Authentication:Keycloak:Authority"];
 var audience = builder.Configuration["Authentication:Keycloak:Audience"];
@@ -104,14 +107,6 @@ builder.Services
         };
     });
 
-
-builder.Services.AddMediatR( cfg =>
-{
-    cfg.RegisterServicesFromAssembly(typeof(AiFactory.Modules.Identity.IIdentityMarker).Assembly);
-    cfg.RegisterServicesFromAssembly(typeof(AiFactory.Modules.Projects.IIdentityMarker).Assembly);
-});
-
-
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
@@ -129,6 +124,7 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
+app.MapIdentityModuleEndpoints();
+app.MapProjectsModuleEndpoints();
 
 app.Run();
