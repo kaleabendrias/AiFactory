@@ -58,16 +58,7 @@ builder.Services
                     return false;
                 }
 
-                // Standard case: aud contains expected audience.
                 if (audiences.Any(a => string.Equals(a, audience, StringComparison.Ordinal)))
-                {
-                    return true;
-                }
-
-                // Keycloak common case: aud=account, azp=<client-id>.
-                if (securityToken is System.IdentityModel.Tokens.Jwt.JwtSecurityToken jwt &&
-                    jwt.Payload.TryGetValue("azp", out var azpObj) &&
-                    string.Equals(azpObj?.ToString(), audience, StringComparison.Ordinal))
                 {
                     return true;
                 }
