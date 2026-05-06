@@ -1,6 +1,3 @@
 ﻿namespace AiFactory.Modules.Projects;
 
-public class Class1
-{
-
-}
+public interface IIdentityMarker { };

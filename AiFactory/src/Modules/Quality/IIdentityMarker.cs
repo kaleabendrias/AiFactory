@@ -1,6 +1,3 @@
 ﻿namespace AiFactory.Modules.Quality;
 
-public class Class1
-{
-
-}
+public interface IIdentityMarker { };

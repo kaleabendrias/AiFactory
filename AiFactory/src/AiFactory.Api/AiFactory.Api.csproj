@@ -20,7 +20,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AiFactory.Core\AiFactory.Core.csproj" />
-    <ProjectReference Include="..\AiFactory.Infra.Kafka\AiFactory.Infra.Kafka.csproj" />
     <ProjectReference Include="..\AiFactory.Infra.Data\AiFactory.Infra.Data.csproj" />
     <ProjectReference Include="..\AiFactory.Infra.Identity\AiFactory.Infra.Identity.csproj" />
     <ProjectReference Include="..\Modules\Projects\AiFactory.Modules.Projects.csproj" />
