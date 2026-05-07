@@ -19,6 +19,7 @@ public sealed class UpdateCoderTaskCommandHandler(EngineDbContext dbContext)
 
         return new CoderTaskDto(
             entity.Id,
+            entity.WorkItemId,
             entity.Title,
             entity.Description,
             entity.AcceptanceCriteria,

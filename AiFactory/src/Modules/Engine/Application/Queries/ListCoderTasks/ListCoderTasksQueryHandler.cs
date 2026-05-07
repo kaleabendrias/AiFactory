@@ -15,6 +15,7 @@ public sealed class ListCoderTasksQueryHandler(EngineDbContext dbContext)
             .OrderByDescending(x => x.CreatedAtUtc)
             .Select(x => new CoderTaskDto(
                 x.Id,
+                x.WorkItemId,
                 x.Title,
                 x.Description,
                 x.AcceptanceCriteria,

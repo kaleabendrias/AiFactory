@@ -14,13 +14,14 @@ public sealed class CreateCoderTaskCommandHandler(EngineDbContext dbContext, ICu
         if (string.IsNullOrWhiteSpace(currentUser.UserName))
             throw new UnauthorizedAccessException("User context missing.");
 
-        var entity = CoderTask.Create(request.Title, request.Description, request.AcceptanceCriteria, currentUser.UserName);
+        var entity = CoderTask.Create(request.WorkItemId, request.Title, request.Description, request.AcceptanceCriteria, currentUser.UserName);
 
         dbContext.CoderTasks.Add(entity);
         await dbContext.SaveChangesAsync(ct);
 
         return new CoderTaskDto(
             entity.Id,
+            entity.WorkItemId,
             entity.Title,
             entity.Description,
             entity.AcceptanceCriteria,

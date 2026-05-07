@@ -2,6 +2,7 @@ using AiFactory.Modules.Projects.Application.Commands.CreateProductWorkItem;
 using AiFactory.Modules.Projects.Application.Commands.UpdateProductWorkItemStatus;
 using AiFactory.Modules.Projects.Application.Queries.GetProductWorkItemById;
 using AiFactory.Modules.Projects.Application.Queries.ListProductWorkItem;
+using AiFactory.Modules.Projects.Facade;
 using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -16,8 +17,9 @@ public static class ProjectsModuleExtensions
     public static IServiceCollection AddProjectsModule(this IServiceCollection services)
     {
         services.AddMediatR(cfg =>
-            cfg.RegisterServicesFromAssembly(typeof(IIdentityMarker).Assembly));
-        services.AddValidatorsFromAssembly(typeof(IIdentityMarker).Assembly, includeInternalTypes: true);
+            cfg.RegisterServicesFromAssembly(typeof(IModuleMarker).Assembly));
+        services.AddValidatorsFromAssembly(typeof(IModuleMarker).Assembly, includeInternalTypes: true);
+        services.AddScoped<IPlanningFacade, PlanningFacade>();
 
         return services;
     }

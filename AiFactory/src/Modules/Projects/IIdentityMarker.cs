@@ -1,3 +1,4 @@
 ﻿namespace AiFactory.Modules.Projects;
 
-public interface IIdentityMarker { };
+public interface IModuleMarker { }
+public interface IIdentityMarker : IModuleMarker { }

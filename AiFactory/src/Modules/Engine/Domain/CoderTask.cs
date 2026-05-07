@@ -3,6 +3,7 @@ namespace AiFactory.Modules.Engine.Domain;
 public sealed class CoderTask
 {
     public Guid Id { get; private set; }
+    public Guid WorkItemId { get; private set; }
     public string Title { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
     public string AcceptanceCriteria { get; private set; } = string.Empty;
@@ -14,12 +15,13 @@ public sealed class CoderTask
 
     private CoderTask() { }
 
-    public static CoderTask Create(string title, string description, string acceptanceCriteria, string createdBy)
+    public static CoderTask Create(Guid workItemId, string title, string description, string acceptanceCriteria, string createdBy)
     {
         var now = DateTimeOffset.UtcNow;
         return new CoderTask
         {
             Id = Guid.NewGuid(),
+            WorkItemId = workItemId,
             Title = title.Trim(),
             Description = description.Trim(),
             AcceptanceCriteria = acceptanceCriteria.Trim(),

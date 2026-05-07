@@ -3,6 +3,7 @@ using AiFactory.Modules.Engine.Application.Commands.DeleteCoderTask;
 using AiFactory.Modules.Engine.Application.Commands.UpdateCoderTask;
 using AiFactory.Modules.Engine.Application.Queries.GetCoderTaskById;
 using AiFactory.Modules.Engine.Application.Queries.ListCoderTasks;
+using AiFactory.Modules.Engine.Facade;
 using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -17,8 +18,9 @@ public static class EngineModuleExtensions
     public static IServiceCollection AddEngineModule(this IServiceCollection services)
     {
         services.AddMediatR(cfg =>
-            cfg.RegisterServicesFromAssembly(typeof(IIdentityMarker).Assembly));
-        services.AddValidatorsFromAssembly(typeof(IIdentityMarker).Assembly, includeInternalTypes: true);
+            cfg.RegisterServicesFromAssembly(typeof(IModuleMarker).Assembly));
+        services.AddValidatorsFromAssembly(typeof(IModuleMarker).Assembly, includeInternalTypes: true);
+        services.AddScoped<ICodeGenerationFacade, CodeGenerationFacade>();
 
         return services;
     }
@@ -29,8 +31,9 @@ public static class EngineModuleExtensions
             .WithTags("Coder")
             .RequireAuthorization("Coder");
 
-        group.MapPost("/", async (CreateCoderTaskCommand command, ISender sender, CancellationToken ct) =>
+        group.MapPost("/", async (CreateCoderTaskBody body, ISender sender, CancellationToken ct) =>
         {
+            var command = new CreateCoderTaskCommand(body.WorkItemId, body.Title, body.Description, body.AcceptanceCriteria);
             var result = await sender.Send(command, ct);
             return Results.Created($"/api/coder/tasks/{result.Id}", result);
         });
@@ -75,4 +78,10 @@ public static class EngineModuleExtensions
         string AcceptanceCriteria,
         string Status,
         string? OutputPath);
+
+    public sealed record CreateCoderTaskBody(
+        Guid WorkItemId,
+        string Title,
+        string Description,
+        string AcceptanceCriteria);
 }

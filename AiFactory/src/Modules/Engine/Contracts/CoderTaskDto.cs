@@ -2,6 +2,7 @@ namespace AiFactory.Modules.Engine.Contracts;
 
 public sealed record CoderTaskDto(
     Guid Id,
+    Guid WorkItemId,
     string Title,
     string Description,
     string AcceptanceCriteria,

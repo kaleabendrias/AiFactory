@@ -15,6 +15,7 @@ public sealed class EngineDbContext(DbContextOptions<EngineDbContext> options) :
         {
             builder.ToTable("coder_tasks");
             builder.HasKey(x => x.Id);
+            builder.Property(x => x.WorkItemId).IsRequired();
             builder.Property(x => x.Title).HasMaxLength(200).IsRequired();
             builder.Property(x => x.Description).HasMaxLength(4000).IsRequired();
             builder.Property(x => x.AcceptanceCriteria).HasMaxLength(4000).IsRequired();

@@ -12,7 +12,7 @@ public static class IdentityModuleExtensions
     public static IServiceCollection AddIdentityModule(this IServiceCollection services)
     {
         services.AddMediatR(cfg =>
-            cfg.RegisterServicesFromAssembly(typeof(IIdentityMarker).Assembly));
+            cfg.RegisterServicesFromAssembly(typeof(IModuleMarker).Assembly));
 
         return services;
     }

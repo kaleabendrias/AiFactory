@@ -6,8 +6,11 @@ using AiFactory.Modules.Engine;
 using AiFactory.Modules.Engine.Persistence;
 using AiFactory.Modules.Identity;
 using AiFactory.Modules.Identity.Persistence;
+using AiFactory.Modules.Orchestration;
+using AiFactory.Modules.Orchestration.Persistence;
 using AiFactory.Modules.Projects;
 using AiFactory.Modules.Projects.Persistence;
+using AiFactory.Modules.Quality;
 using AiFactory.Modules.Quality.Persistence;
 using System.Security.Claims;
 using System.Text.Json;
@@ -38,10 +41,15 @@ builder.Services.AddDbContext<QualityDbContext>(options =>
 builder.Services.AddDbContext<IdentityDbContext>(options =>
     options.UseNpgsql(connectionString));
 
+builder.Services.AddDbContext<OrchestrationDbContext>(options =>
+    options.UseNpgsql(connectionString));
+
 builder.Services.AddIdentityInfrastructure();
 builder.Services.AddIdentityModule();
 builder.Services.AddProjectsModule();
 builder.Services.AddEngineModule();
+builder.Services.AddQualityModule();
+builder.Services.AddOrchestrationModule();
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
 var authority = builder.Configuration["Authentication:Keycloak:Authority"];
@@ -118,6 +126,7 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
     options.AddPolicy("ProductManager", policy => policy.RequireRole("Admin", "Operator"));
     options.AddPolicy("Coder", policy => policy.RequireRole("Admin", "Operator"));
+    options.AddPolicy("Reviewer", policy => policy.RequireRole("Admin", "Reviewer"));
 });
 
 var app = builder.Build();
@@ -135,5 +144,7 @@ app.UseAuthorization();
 app.MapIdentityModuleEndpoints();
 app.MapProjectsModuleEndpoints();
 app.MapEngineModuleEndpoints();
+app.MapQualityModuleEndpoints();
+app.MapOrchestrationModuleEndpoints();
 
 app.Run();

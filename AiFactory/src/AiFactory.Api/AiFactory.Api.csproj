@@ -26,6 +26,7 @@
     <ProjectReference Include="..\Modules\Engine\AiFactory.Modules.Engine.csproj" />
     <ProjectReference Include="..\Modules\Quality\AiFactory.Modules.Quality.csproj" />
     <ProjectReference Include="..\Modules\Identity\AiFactory.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Modules\Orchestration\AiFactory.Modules.Orchestration.csproj" />
   </ItemGroup>
 
 </Project>

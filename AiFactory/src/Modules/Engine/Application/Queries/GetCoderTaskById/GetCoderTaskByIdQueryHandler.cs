@@ -15,6 +15,7 @@ public sealed class GetCoderTaskByIdQueryHandler(EngineDbContext dbContext)
             .Where(x => x.Id == request.TaskId)
             .Select(x => new CoderTaskDto(
                 x.Id,
+                x.WorkItemId,
                 x.Title,
                 x.Description,
                 x.AcceptanceCriteria,
