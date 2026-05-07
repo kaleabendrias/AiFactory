@@ -1,5 +1,8 @@
 using AiFactory.Modules.Projects.Application.Commands.CreateProductWorkItem;
+using AiFactory.Modules.Projects.Application.Commands.UpdateProductWorkItemStatus;
+using AiFactory.Modules.Projects.Application.Queries.GetProductWorkItemById;
 using AiFactory.Modules.Projects.Application.Queries.ListProductWorkItem;
+using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -14,6 +17,7 @@ public static class ProjectsModuleExtensions
     {
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssembly(typeof(IIdentityMarker).Assembly));
+        services.AddValidatorsFromAssembly(typeof(IIdentityMarker).Assembly, includeInternalTypes: true);
 
         return services;
     }
@@ -36,6 +40,20 @@ public static class ProjectsModuleExtensions
             return Results.Ok(result);
         });
 
+        group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new GetProductWorkItemByIdQuery(id), ct);
+            return result is null ? Results.NotFound() : Results.Ok(result);
+        });
+
+        group.MapPatch("/{id:guid}/status", async (Guid id, UpdateStatusBody body, ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new UpdateProductWorkItemStatusCommand(id, body.NewStatus), ct);
+            return Results.NoContent();
+        });
+
         return endpoints;
     }
+
+    public sealed record UpdateStatusBody(string NewStatus);
 }

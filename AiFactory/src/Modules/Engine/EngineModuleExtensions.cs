@@ -1,0 +1,78 @@
+using AiFactory.Modules.Engine.Application.Commands.CreateCoderTask;
+using AiFactory.Modules.Engine.Application.Commands.DeleteCoderTask;
+using AiFactory.Modules.Engine.Application.Commands.UpdateCoderTask;
+using AiFactory.Modules.Engine.Application.Queries.GetCoderTaskById;
+using AiFactory.Modules.Engine.Application.Queries.ListCoderTasks;
+using FluentValidation;
+using MediatR;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AiFactory.Modules.Engine;
+
+public static class EngineModuleExtensions
+{
+    public static IServiceCollection AddEngineModule(this IServiceCollection services)
+    {
+        services.AddMediatR(cfg =>
+            cfg.RegisterServicesFromAssembly(typeof(IIdentityMarker).Assembly));
+        services.AddValidatorsFromAssembly(typeof(IIdentityMarker).Assembly, includeInternalTypes: true);
+
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapEngineModuleEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/coder/tasks")
+            .WithTags("Coder")
+            .RequireAuthorization("Coder");
+
+        group.MapPost("/", async (CreateCoderTaskCommand command, ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(command, ct);
+            return Results.Created($"/api/coder/tasks/{result.Id}", result);
+        });
+
+        group.MapGet("/", async (ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new ListCoderTasksQuery(), ct);
+            return Results.Ok(result);
+        });
+
+        group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new GetCoderTaskByIdQuery(id), ct);
+            return result is null ? Results.NotFound() : Results.Ok(result);
+        });
+
+        group.MapPut("/{id:guid}", async (Guid id, UpdateCoderTaskBody body, ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new UpdateCoderTaskCommand(
+                id,
+                body.Title,
+                body.Description,
+                body.AcceptanceCriteria,
+                body.Status,
+                body.OutputPath), ct);
+
+            return Results.Ok(result);
+        });
+
+        group.MapDelete("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
+        {
+            await sender.Send(new DeleteCoderTaskCommand(id), ct);
+            return Results.NoContent();
+        });
+
+        return endpoints;
+    }
+
+    public sealed record UpdateCoderTaskBody(
+        string Title,
+        string Description,
+        string AcceptanceCriteria,
+        string Status,
+        string? OutputPath);
+}

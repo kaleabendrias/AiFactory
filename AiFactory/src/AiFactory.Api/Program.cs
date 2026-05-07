@@ -1,5 +1,8 @@
+using AiFactory.Api.Middleware;
+using AiFactory.Api.Pipeline;
 using AiFactory.Infra.Data.Persistence;
 using AiFactory.Infra.Identity;
+using AiFactory.Modules.Engine;
 using AiFactory.Modules.Engine.Persistence;
 using AiFactory.Modules.Identity;
 using AiFactory.Modules.Identity.Persistence;
@@ -8,6 +11,7 @@ using AiFactory.Modules.Projects.Persistence;
 using AiFactory.Modules.Quality.Persistence;
 using System.Security.Claims;
 using System.Text.Json;
+using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -37,6 +41,8 @@ builder.Services.AddDbContext<IdentityDbContext>(options =>
 builder.Services.AddIdentityInfrastructure();
 builder.Services.AddIdentityModule();
 builder.Services.AddProjectsModule();
+builder.Services.AddEngineModule();
+builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
 var authority = builder.Configuration["Authentication:Keycloak:Authority"];
 var audience = builder.Configuration["Authentication:Keycloak:Audience"];
@@ -111,6 +117,7 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
     options.AddPolicy("ProductManager", policy => policy.RequireRole("Admin", "Operator"));
+    options.AddPolicy("Coder", policy => policy.RequireRole("Admin", "Operator"));
 });
 
 var app = builder.Build();
@@ -120,11 +127,13 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapIdentityModuleEndpoints();
 app.MapProjectsModuleEndpoints();
+app.MapEngineModuleEndpoints();
 
 app.Run();
