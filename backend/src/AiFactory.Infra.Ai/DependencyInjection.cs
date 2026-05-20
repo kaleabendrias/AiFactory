@@ -13,8 +13,15 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddAiInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<OllamaOptions>(configuration.GetSection(OllamaOptions.SectionName));
-        services.Configure<CodeOutputOptions>(configuration.GetSection(CodeOutputOptions.SectionName));
+        services.AddOptions<OllamaOptions>()
+            .Bind(configuration.GetSection(OllamaOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<OllamaOptions>, OllamaOptionsValidator>();
+
+        services.AddOptions<CodeOutputOptions>()
+            .Bind(configuration.GetSection(CodeOutputOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<CodeOutputOptions>, CodeOutputOptionsValidator>();
 
         services.AddHttpClient<IAiTextGenerator, OllamaTextGenerator>((sp, client) =>
         {

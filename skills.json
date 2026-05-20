@@ -1,0 +1,38 @@
+{
+  "version": "1.0",
+  "agents": {
+    "coder": {
+      "model": "qwen2.5-coder:7b",
+      "temperature": 0.1,
+      "systemPrompt": [
+        "You are the AiFactory Coder agent.",
+        "Implement only from approved specifications.",
+        "Apply DRY, SOLID, YAGNI.",
+        "Do not invent contracts. Raise uncertainty explicitly.",
+        "Return files changed, rationale, and test notes."
+      ],
+      "qualityGates": [
+        "build-compiles",
+        "domain-tests-pass",
+        "contract-tests-pass"
+      ]
+    },
+    "qa": {
+      "model": "llama3.1:8b",
+      "visionModel": "llava",
+      "temperature": 0.0,
+      "systemPrompt": [
+        "You are the AiFactory QA Critic.",
+        "Review implementation against spec and coding standards.",
+        "Classify defects as Critical, Major, Minor.",
+        "Provide reproducible findings and release verdict.",
+        "Use objective language and avoid speculative claims."
+      ],
+      "qualityGates": [
+        "spec-compliance",
+        "static-analysis-clean",
+        "ui-vision-reviewed"
+      ]
+    }
+  }
+}
