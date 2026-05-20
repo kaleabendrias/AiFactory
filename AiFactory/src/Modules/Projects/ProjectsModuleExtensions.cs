@@ -1,5 +1,6 @@
 using AiFactory.Modules.Projects.Application.Commands.CreateProductWorkItem;
 using AiFactory.Modules.Projects.Application.Commands.UpdateProductWorkItemStatus;
+using AiFactory.Modules.Projects.Application.Ai;
 using AiFactory.Modules.Projects.Application.Queries.GetProductWorkItemById;
 using AiFactory.Modules.Projects.Application.Queries.ListProductWorkItem;
 using AiFactory.Modules.Projects.Facade;
@@ -20,6 +21,7 @@ public static class ProjectsModuleExtensions
             cfg.RegisterServicesFromAssembly(typeof(IModuleMarker).Assembly));
         services.AddValidatorsFromAssembly(typeof(IModuleMarker).Assembly, includeInternalTypes: true);
         services.AddScoped<IPlanningFacade, PlanningFacade>();
+        services.AddScoped<IProductManagerAiService, ProductManagerAiService>();
 
         return services;
     }
@@ -39,6 +41,12 @@ public static class ProjectsModuleExtensions
         group.MapGet("/", async (ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(new ListProductWorkItemQuery(), ct);
+            return Results.Ok(result);
+        });
+
+        group.MapPost("/ai/plan", async (PmPlanRequest body, IProductManagerAiService ai, CancellationToken ct) =>
+        {
+            var result = await ai.GeneratePlanAsync(body, ct);
             return Results.Ok(result);
         });
 

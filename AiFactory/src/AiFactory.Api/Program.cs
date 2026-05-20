@@ -1,14 +1,18 @@
 using AiFactory.Api.Middleware;
 using AiFactory.Api.Pipeline;
+using AiFactory.Infra.Ai;
+using AiFactory.Infra.Ai.Options;
 using AiFactory.Infra.Data.Persistence;
 using AiFactory.Infra.Identity;
 using AiFactory.Modules.Engine;
+using AiFactory.Modules.Engine.Application.Ai;
 using AiFactory.Modules.Engine.Persistence;
 using AiFactory.Modules.Identity;
 using AiFactory.Modules.Identity.Persistence;
 using AiFactory.Modules.Orchestration;
 using AiFactory.Modules.Orchestration.Persistence;
 using AiFactory.Modules.Projects;
+using AiFactory.Modules.Projects.Application.Ai;
 using AiFactory.Modules.Projects.Persistence;
 using AiFactory.Modules.Quality;
 using AiFactory.Modules.Quality.Persistence;
@@ -45,12 +49,25 @@ builder.Services.AddDbContext<OrchestrationDbContext>(options =>
     options.UseNpgsql(connectionString));
 
 builder.Services.AddIdentityInfrastructure();
+builder.Services.AddAiInfrastructure(builder.Configuration);
 builder.Services.AddIdentityModule();
 builder.Services.AddProjectsModule();
 builder.Services.AddEngineModule();
 builder.Services.AddQualityModule();
 builder.Services.AddOrchestrationModule();
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+builder.Services.Configure<ProjectsAiOptions>(opts =>
+{
+    opts.Model = builder.Configuration[$"{OllamaOptions.SectionName}:ProductManagerModel"] ?? "llama3.1:8b";
+    opts.TimeoutSeconds = builder.Configuration.GetValue<int?>($"{OllamaOptions.SectionName}:TimeoutSeconds") ?? 180;
+    opts.Temperature = builder.Configuration.GetValue<double?>($"{OllamaOptions.SectionName}:Temperature") ?? 0.2;
+});
+builder.Services.Configure<EngineAiOptions>(opts =>
+{
+    opts.Model = builder.Configuration[$"{OllamaOptions.SectionName}:CoderModel"] ?? "qwen2.5-coder:14b";
+    opts.TimeoutSeconds = builder.Configuration.GetValue<int?>($"{OllamaOptions.SectionName}:TimeoutSeconds") ?? 180;
+    opts.Temperature = builder.Configuration.GetValue<double?>($"{OllamaOptions.SectionName}:Temperature") ?? 0.2;
+});
 
 var authority = builder.Configuration["Authentication:Keycloak:Authority"];
 var audience = builder.Configuration["Authentication:Keycloak:Audience"];

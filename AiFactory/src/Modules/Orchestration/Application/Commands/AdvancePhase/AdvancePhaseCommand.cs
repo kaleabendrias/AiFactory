@@ -3,4 +3,4 @@ using MediatR;
 
 namespace AiFactory.Modules.Orchestration.Application.Commands.AdvancePhase;
 
-public sealed record AdvancePhaseCommand(Guid PhaseId) : IRequest<DeliveryPhaseDto>;
+public sealed record AdvancePhaseCommand(Guid PhaseId, string? IdempotencyKey) : IRequest<DeliveryPhaseDto>;

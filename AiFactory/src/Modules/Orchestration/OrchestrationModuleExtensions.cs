@@ -1,9 +1,13 @@
 using AiFactory.Modules.Orchestration.Application.Commands.AdvancePhase;
 using AiFactory.Modules.Orchestration.Application.Commands.CreateAppIdea;
+using AiFactory.Modules.Orchestration.Application.Commands.EnqueueNextPhase;
 using AiFactory.Modules.Orchestration.Application.Commands.CreatePhase;
+using AiFactory.Modules.Orchestration.Application.Commands.MarkFixDone;
 using AiFactory.Modules.Orchestration.Application.Commands.SubmitCoderBuild;
 using AiFactory.Modules.Orchestration.Application.Commands.SubmitQaReview;
 using AiFactory.Modules.Orchestration.Application.Queries.GetAppWorkflow;
+using AiFactory.Modules.Orchestration.Application.Queries.ListPhaseTransitions;
+using AiFactory.Modules.Orchestration.Services;
 using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -19,6 +23,8 @@ public static class OrchestrationModuleExtensions
     {
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(IModuleMarker).Assembly));
         services.AddValidatorsFromAssembly(typeof(IModuleMarker).Assembly, includeInternalTypes: true);
+        services.AddScoped<IWorkflowIdempotencyService, WorkflowIdempotencyService>();
+        services.AddScoped<IPhaseTransitionAuditService, PhaseTransitionAuditService>();
         return services;
     }
 
@@ -27,8 +33,9 @@ public static class OrchestrationModuleExtensions
         var group = endpoints.MapGroup("/api/orchestration")
             .WithTags("Orchestration");
 
-        group.MapPost("/apps", async (CreateAppIdeaCommand command, ISender sender, CancellationToken ct) =>
+        group.MapPost("/apps", async (CreateAppIdeaBody body, HttpContext http, ISender sender, CancellationToken ct) =>
         {
+            var command = new CreateAppIdeaCommand(body.Name, body.GeneralIdea, GetIdempotencyKey(http));
             var result = await sender.Send(command, ct);
             return Results.Created($"/api/orchestration/apps/{result.Id}", result);
         }).RequireAuthorization("ProductManager");
@@ -39,33 +46,59 @@ public static class OrchestrationModuleExtensions
             return result is null ? Results.NotFound() : Results.Ok(result);
         }).RequireAuthorization("ProductManager");
 
-        group.MapPost("/phases", async (CreatePhaseCommand command, ISender sender, CancellationToken ct) =>
+        group.MapPost("/phases", async (CreatePhaseBody body, HttpContext http, ISender sender, CancellationToken ct) =>
         {
+            var command = new CreatePhaseCommand(body.AppIdeaId, body.PhaseNumber, body.Title, body.PmPlan, GetIdempotencyKey(http));
             var result = await sender.Send(command, ct);
             return Results.Created($"/api/orchestration/phases/{result.Id}", result);
         }).RequireAuthorization("ProductManager");
 
         group.MapPost("/phases/{phaseId:guid}/coder-submit", async (Guid phaseId, SubmitCoderBuildBody body, ISender sender, CancellationToken ct) =>
         {
-            var result = await sender.Send(new SubmitCoderBuildCommand(phaseId, body.BuildSummary, body.BuildPassed), ct);
+            var result = await sender.Send(new SubmitCoderBuildCommand(phaseId, body.BuildSummary, body.BuildPassed, body.IdempotencyKey), ct);
             return Results.Ok(result);
         }).RequireAuthorization("Coder");
 
         group.MapPost("/phases/{phaseId:guid}/qa-review", async (Guid phaseId, SubmitQaReviewBody body, ISender sender, CancellationToken ct) =>
         {
-            var result = await sender.Send(new SubmitQaReviewCommand(phaseId, body.Score, body.Findings), ct);
+            var result = await sender.Send(new SubmitQaReviewCommand(phaseId, body.Score, body.Findings, body.IdempotencyKey), ct);
             return Results.Ok(result);
         }).RequireAuthorization("Reviewer");
 
-        group.MapPost("/phases/{phaseId:guid}/advance", async (Guid phaseId, ISender sender, CancellationToken ct) =>
+        group.MapPost("/phases/{phaseId:guid}/advance", async (Guid phaseId, HttpContext http, ISender sender, CancellationToken ct) =>
         {
-            var result = await sender.Send(new AdvancePhaseCommand(phaseId), ct);
+            var result = await sender.Send(new AdvancePhaseCommand(phaseId, GetIdempotencyKey(http)), ct);
             return Results.Ok(result);
         }).RequireAuthorization("ProductManager");
+
+        group.MapPost("/phases/{phaseId:guid}/fix-done", async (Guid phaseId, MarkFixDoneBody body, ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new MarkFixDoneCommand(phaseId, body.FixedBy, body.FixSummary, body.IdempotencyKey), ct);
+            return Results.Ok(result);
+        }).RequireAuthorization("ProductManager", "Coder");
+
+        group.MapPost("/apps/{appId:guid}/enqueue-next-phase", async (Guid appId, EnqueueNextPhaseBody body, ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new EnqueueNextPhaseCommand(appId, body.Title, body.PmPlan, body.IdempotencyKey), ct);
+            return Results.Created($"/api/orchestration/phases/{result.Id}", result);
+        }).RequireAuthorization("ProductManager");
+
+        group.MapGet("/phases/{phaseId:guid}/transitions", async (Guid phaseId, ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new ListPhaseTransitionsQuery(phaseId), ct);
+            return Results.Ok(result);
+        }).RequireAuthorization("ProductManager", "Coder", "Reviewer");
 
         return endpoints;
     }
 
-    public sealed record SubmitCoderBuildBody(string BuildSummary, bool BuildPassed);
-    public sealed record SubmitQaReviewBody(int Score, string Findings);
+    private static string? GetIdempotencyKey(HttpContext http)
+        => http.Request.Headers.TryGetValue("Idempotency-Key", out var value) ? value.ToString() : null;
+
+    public sealed record CreateAppIdeaBody(string Name, string GeneralIdea);
+    public sealed record CreatePhaseBody(Guid AppIdeaId, int PhaseNumber, string Title, string PmPlan);
+    public sealed record SubmitCoderBuildBody(string BuildSummary, bool BuildPassed, string? IdempotencyKey);
+    public sealed record SubmitQaReviewBody(int Score, string Findings, string? IdempotencyKey);
+    public sealed record MarkFixDoneBody(string FixedBy, string FixSummary, string? IdempotencyKey);
+    public sealed record EnqueueNextPhaseBody(string Title, string PmPlan, string? IdempotencyKey);
 }

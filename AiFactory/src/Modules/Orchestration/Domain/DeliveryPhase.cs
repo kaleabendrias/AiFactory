@@ -70,4 +70,21 @@ public sealed class DeliveryPhase
         Status = "Completed";
         UpdatedAtUtc = DateTimeOffset.UtcNow;
     }
+
+    public void MarkFixDoneByCoder(string summary)
+    {
+        CoderBuildSummary = summary.Trim();
+        CoderBuildPassed = true;
+        Status = "Built";
+        NeedsFixBy = null;
+        UpdatedAtUtc = DateTimeOffset.UtcNow;
+    }
+
+    public void MarkFixDoneByPm(string updatedPlan)
+    {
+        PmPlan = updatedPlan.Trim();
+        Status = "Built";
+        NeedsFixBy = null;
+        UpdatedAtUtc = DateTimeOffset.UtcNow;
+    }
 }

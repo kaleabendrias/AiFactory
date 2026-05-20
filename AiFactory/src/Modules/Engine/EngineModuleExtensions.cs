@@ -1,6 +1,8 @@
 using AiFactory.Modules.Engine.Application.Commands.CreateCoderTask;
 using AiFactory.Modules.Engine.Application.Commands.DeleteCoderTask;
+using AiFactory.Modules.Engine.Application.Commands.GenerateCoderArtifacts;
 using AiFactory.Modules.Engine.Application.Commands.UpdateCoderTask;
+using AiFactory.Modules.Engine.Application.Ai;
 using AiFactory.Modules.Engine.Application.Queries.GetCoderTaskById;
 using AiFactory.Modules.Engine.Application.Queries.ListCoderTasks;
 using AiFactory.Modules.Engine.Facade;
@@ -21,6 +23,7 @@ public static class EngineModuleExtensions
             cfg.RegisterServicesFromAssembly(typeof(IModuleMarker).Assembly));
         services.AddValidatorsFromAssembly(typeof(IModuleMarker).Assembly, includeInternalTypes: true);
         services.AddScoped<ICodeGenerationFacade, CodeGenerationFacade>();
+        services.AddScoped<ICodeGenerationAiService, CodeGenerationAiService>();
 
         return services;
     }
@@ -67,6 +70,12 @@ public static class EngineModuleExtensions
         {
             await sender.Send(new DeleteCoderTaskCommand(id), ct);
             return Results.NoContent();
+        });
+
+        group.MapPost("/{id:guid}/generate", async (Guid id, ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new GenerateCoderArtifactsCommand(id), ct);
+            return Results.Ok(result);
         });
 
         return endpoints;
