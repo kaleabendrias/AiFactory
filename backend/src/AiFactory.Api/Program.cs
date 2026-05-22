@@ -16,8 +16,7 @@ using AiFactory.Modules.Projects.Application.Ai;
 using AiFactory.Modules.Projects.Persistence;
 using AiFactory.Modules.Quality;
 using AiFactory.Modules.Quality.Persistence;
-using System.Security.Claims;
-using System.Text.Json;
+using System.Text;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -39,13 +38,13 @@ builder.Services.AddDbContext<QualityDbContext>(o => o.UseNpgsql(connectionStrin
 builder.Services.AddDbContext<IdentityDbContext>(o => o.UseNpgsql(connectionString));
 builder.Services.AddDbContext<OrchestrationDbContext>(o => o.UseNpgsql(connectionString));
 
-builder.Services.AddIdentityInfrastructure();
+builder.Services.AddIdentityInfrastructure(builder.Configuration);
 builder.Services.AddAiInfrastructure(builder.Configuration);
 builder.Services.AddIdentityModule();
 builder.Services.AddProjectsModule();
 builder.Services.AddEngineModule();
 builder.Services.AddQualityModule();
-builder.Services.AddOrchestrationModule();
+builder.Services.AddOrchestrationModule(builder.Configuration);
 builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
 builder.Services.AddOptions<ProjectsAiOptions>()
@@ -64,57 +63,49 @@ builder.Services.AddOptions<EngineAiOptions>()
         opts.Temperature = cfg.GetValue<double?>($"{OllamaOptions.SectionName}:Temperature") ?? 0.2;
     });
 
-builder.Services.AddOptions<KeycloakOptions>()
-    .Bind(builder.Configuration.GetSection(KeycloakOptions.SectionName))
-    .ValidateDataAnnotations()
-    .ValidateOnStart();
+var authOptions = builder.Configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>()
+    ?? throw new InvalidOperationException("'Auth' configuration section is required.");
+
+if (string.IsNullOrWhiteSpace(authOptions.SigningKey) || authOptions.SigningKey.Length < 32)
+{
+    throw new InvalidOperationException("Auth:SigningKey must be at least 32 characters.");
+}
+
+var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(authOptions.SigningKey));
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        var kc = builder.Configuration.GetSection(KeycloakOptions.SectionName).Get<KeycloakOptions>()
-            ?? new KeycloakOptions();
-        options.Authority = kc.Authority;
-        options.Audience = kc.Audience;
-        options.RequireHttpsMetadata = kc.RequireHttpsMetadata;
+        options.RequireHttpsMetadata = false;
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
+            ValidIssuer = authOptions.Issuer,
             ValidateAudience = true,
-            ValidAudience = kc.Audience,
-            AudienceValidator = (audiences, _, _) =>
-                !string.IsNullOrWhiteSpace(kc.Audience) &&
-                audiences.Any(a => string.Equals(a, kc.Audience, StringComparison.Ordinal)),
-            ValidateLifetime = true,
+            ValidAudience = authOptions.Audience,
             ValidateIssuerSigningKey = true,
+            IssuerSigningKey = signingKey,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
             NameClaimType = "preferred_username",
             RoleClaimType = "roles"
         };
-
         options.Events = new JwtBearerEvents
         {
-            OnTokenValidated = context =>
+            OnAuthenticationFailed = ctx =>
             {
-                if (context.Principal?.Identity is not ClaimsIdentity identity)
-                    return Task.CompletedTask;
-
-                var realmAccess = context.Principal.FindFirst("realm_access")?.Value;
-                if (!string.IsNullOrWhiteSpace(realmAccess))
-                {
-                    using var doc = JsonDocument.Parse(realmAccess);
-                    if (doc.RootElement.TryGetProperty("roles", out var roles) &&
-                        roles.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var role in roles.EnumerateArray())
-                        {
-                            var value = role.GetString();
-                            if (!string.IsNullOrWhiteSpace(value))
-                                identity.AddClaim(new Claim("roles", value));
-                        }
-                    }
-                }
+                var logger = ctx.HttpContext.RequestServices
+                    .GetRequiredService<ILoggerFactory>().CreateLogger("JwtAuth");
+                logger.LogWarning(ctx.Exception, "JWT authentication failed: {Message}", ctx.Exception.Message);
+                return Task.CompletedTask;
+            },
+            OnChallenge = ctx =>
+            {
+                var logger = ctx.HttpContext.RequestServices
+                    .GetRequiredService<ILoggerFactory>().CreateLogger("JwtAuth");
+                logger.LogInformation("JWT challenge: error={Error} description={Description}", ctx.Error, ctx.ErrorDescription);
                 return Task.CompletedTask;
             }
         };
@@ -123,9 +114,6 @@ builder.Services
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
-    options.AddPolicy("ProductManager", policy => policy.RequireRole("Admin", "Operator"));
-    options.AddPolicy("Coder", policy => policy.RequireRole("Admin", "Operator"));
-    options.AddPolicy("Reviewer", policy => policy.RequireRole("Admin", "Reviewer"));
 });
 
 builder.Services
@@ -145,6 +133,12 @@ builder.Services.AddHttpClient<OllamaHealthCheck>((sp, client) =>
     client.Timeout = TimeSpan.FromSeconds(5);
 });
 
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
+    .WithOrigins("http://localhost:5173")
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .AllowCredentials()));
+
 var app = builder.Build();
 
 if (args.Contains("--migrate"))
@@ -163,8 +157,8 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseCors();
 app.UseMiddleware<GlobalExceptionMiddleware>();
-app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -214,3 +208,5 @@ public sealed class OllamaHealthCheck(HttpClient httpClient) : IHealthCheck
         }
     }
 }
+
+public partial class Program;

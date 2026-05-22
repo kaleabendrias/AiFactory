@@ -30,7 +30,7 @@ public static class ProjectsModuleExtensions
     {
         var group = endpoints.MapGroup("/api/product-manager/work-items")
             .WithTags("Product Manager")
-            .RequireAuthorization("ProductManager");
+            .RequireAuthorization("AdminOnly");
 
         group.MapPost("/", async (CreateProductWorkItemCommand command, ISender sender, CancellationToken ct) =>
         {

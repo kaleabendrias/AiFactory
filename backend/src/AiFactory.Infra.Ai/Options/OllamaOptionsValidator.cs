@@ -14,8 +14,8 @@ public sealed class OllamaOptionsValidator : IValidateOptions<OllamaOptions>
             errors.Add($"{nameof(options.BaseUrl)} must be a valid absolute URL.");
         }
 
-        if (options.TimeoutSeconds is < 5 or > 600)
-            errors.Add($"{nameof(options.TimeoutSeconds)} must be between 5 and 600.");
+        if (options.TimeoutSeconds is < 5 or > 1800)
+            errors.Add($"{nameof(options.TimeoutSeconds)} must be between 5 and 1800.");
 
         if (string.IsNullOrWhiteSpace(options.ProductManagerModel))
             errors.Add($"{nameof(options.ProductManagerModel)} is required.");

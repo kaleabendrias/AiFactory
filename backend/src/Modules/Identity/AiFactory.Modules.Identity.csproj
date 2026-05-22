@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\AiFactory.Core\AiFactory.Core.csproj" />
+    <ProjectReference Include="..\..\AiFactory.Infra.Identity\AiFactory.Infra.Identity.csproj" />
   </ItemGroup>
 
   <ItemGroup>

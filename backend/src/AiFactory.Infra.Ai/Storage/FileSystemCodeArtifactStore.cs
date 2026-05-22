@@ -9,13 +9,29 @@ public sealed class FileSystemCodeArtifactStore(IOptions<CodeOutputOptions> opti
 {
     private readonly CodeOutputOptions _options = options.Value;
 
+    private static readonly HashSet<string> AllowedExtensionlessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Dockerfile", "Containerfile", "Makefile", "Rakefile", "Gemfile",
+        "Procfile", "Vagrantfile", "Jenkinsfile", "CODEOWNERS",
+        "LICENSE", "NOTICE", "README", "CHANGELOG", "AUTHORS", "CONTRIBUTORS",
+        ".gitignore", ".gitattributes", ".editorconfig", ".dockerignore",
+        ".npmrc", ".nvmrc", ".prettierrc", ".eslintrc", ".babelrc", ".env"
+    };
+
     public async Task<CodeArtifactWriteResult> WriteArtifactsAsync(CodeArtifactWriteRequest request, CancellationToken ct)
     {
         if (request.Files.Count > _options.MaxFilesPerGeneration)
             throw new InvalidOperationException("Too many files generated.");
 
         var root = Path.GetFullPath(_options.RootPath);
-        var targetRoot = Path.GetFullPath(Path.Combine(root, DateTime.UtcNow.ToString("yyyyMMdd"), request.TaskId));
+        // taskId may include slashes ("appSlug/phase-1") to keep all phases under one app directory.
+        var safeTaskPath = request.TaskId.Replace('\\', '/').TrimStart('/');
+        if (safeTaskPath.Contains("..", StringComparison.Ordinal))
+            throw new InvalidOperationException("Invalid task id.");
+
+        var targetRoot = Path.GetFullPath(Path.Combine(root, safeTaskPath));
+        if (!targetRoot.StartsWith(root, StringComparison.Ordinal))
+            throw new InvalidOperationException("Task id escapes output root.");
         Directory.CreateDirectory(targetRoot);
 
         var written = new List<string>();
@@ -27,8 +43,14 @@ public sealed class FileSystemCodeArtifactStore(IOptions<CodeOutputOptions> opti
                 throw new InvalidOperationException("Invalid relative path.");
 
             var extension = Path.GetExtension(relative);
-            if (_options.AllowedExtensions.Count > 0 && !_options.AllowedExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"Extension '{extension}' is not allowed.");
+            var fileName = Path.GetFileName(relative);
+            var extensionAllowed =
+                _options.AllowedExtensions.Count == 0 ||
+                _options.AllowedExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase) ||
+                (string.IsNullOrEmpty(extension) && AllowedExtensionlessNames.Contains(fileName));
+
+            if (!extensionAllowed)
+                throw new InvalidOperationException($"File '{relative}' has disallowed extension '{extension}'.");
 
             var size = Encoding.UTF8.GetByteCount(file.Content);
             if (size > _options.MaxFileSizeBytes)

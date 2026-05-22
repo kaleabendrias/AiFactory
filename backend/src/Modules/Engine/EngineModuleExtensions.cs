@@ -32,7 +32,7 @@ public static class EngineModuleExtensions
     {
         var group = endpoints.MapGroup("/api/coder/tasks")
             .WithTags("Coder")
-            .RequireAuthorization("Coder");
+            .RequireAuthorization("AdminOnly");
 
         group.MapPost("/", async (CreateCoderTaskBody body, ISender sender, CancellationToken ct) =>
         {

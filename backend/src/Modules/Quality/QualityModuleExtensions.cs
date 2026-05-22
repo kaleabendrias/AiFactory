@@ -23,7 +23,7 @@ public static class QualityModuleExtensions
     {
         var group = endpoints.MapGroup("/api/validation/runs")
             .WithTags("Validation")
-            .RequireAuthorization("Reviewer");
+            .RequireAuthorization("AdminOnly");
 
         group.MapPost("/", async (CreateValidationRunCommand command, ISender sender, CancellationToken ct) =>
         {

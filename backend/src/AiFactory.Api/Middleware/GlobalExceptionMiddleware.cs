@@ -33,6 +33,11 @@ public sealed class GlobalExceptionMiddleware(RequestDelegate next, ILogger<Glob
             logger.LogWarning(ex, "Bad request argument.");
             await WriteError(context, HttpStatusCode.BadRequest, "request.invalid", ex.Message);
         }
+        catch (InvalidOperationException ex)
+        {
+            logger.LogWarning(ex, "Domain rule violated: {Message}", ex.Message);
+            await WriteError(context, HttpStatusCode.Conflict, "workflow.invalid_state", ex.Message);
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Unhandled exception.");

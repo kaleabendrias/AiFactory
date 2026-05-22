@@ -34,8 +34,19 @@ public sealed class DeliveryPhase
         };
     }
 
+    public void UpdatePmPlan(string newPlan)
+    {
+        if (string.IsNullOrWhiteSpace(newPlan)) return;
+        PmPlan = newPlan.Trim();
+        UpdatedAtUtc = DateTimeOffset.UtcNow;
+    }
+
     public void SubmitCoderBuild(string summary, bool passed)
     {
+        if (Status is not ("Planned" or "NeedsCoderFix"))
+            throw new InvalidOperationException(
+                $"Coder build cannot be submitted from status '{Status}'. Allowed: Planned, NeedsCoderFix.");
+
         CoderBuildSummary = summary.Trim();
         CoderBuildPassed = passed;
         Status = passed ? "Built" : "NeedsCoderFix";
@@ -45,6 +56,10 @@ public sealed class DeliveryPhase
 
     public void SubmitQaReview(int score, string findings)
     {
+        if (Status is not ("Built" or "NeedsFix"))
+            throw new InvalidOperationException(
+                $"QA review cannot be submitted from status '{Status}'. Allowed: Built, NeedsFix.");
+
         QaScore = score;
         QaFindings = findings.Trim();
 
@@ -65,7 +80,8 @@ public sealed class DeliveryPhase
     public void MarkReadyForNextPhase()
     {
         if (Status != "QaPassed")
-            throw new InvalidOperationException("Phase cannot advance unless QA passed.");
+            throw new InvalidOperationException(
+                $"Phase cannot advance from status '{Status}'. Required: QaPassed.");
 
         Status = "Completed";
         UpdatedAtUtc = DateTimeOffset.UtcNow;
@@ -73,6 +89,10 @@ public sealed class DeliveryPhase
 
     public void MarkFixDoneByCoder(string summary)
     {
+        if (Status is not ("NeedsCoderFix" or "NeedsFix"))
+            throw new InvalidOperationException(
+                $"Coder fix cannot be marked done from status '{Status}'. Allowed: NeedsCoderFix, NeedsFix.");
+
         CoderBuildSummary = summary.Trim();
         CoderBuildPassed = true;
         Status = "Built";
@@ -82,6 +102,10 @@ public sealed class DeliveryPhase
 
     public void MarkFixDoneByPm(string updatedPlan)
     {
+        if (Status != "NeedsFix")
+            throw new InvalidOperationException(
+                $"PM fix cannot be marked done from status '{Status}'. Required: NeedsFix.");
+
         PmPlan = updatedPlan.Trim();
         Status = "Built";
         NeedsFixBy = null;
